@@ -10,12 +10,15 @@ The game is played at **https://wildstate.148.113.137.67.sslip.io/**: one persis
 | The game's DSM account (`dsm-app-host`, DSM main) | wallet relay `https://148.113.137.67:8443` | container `wildstate-account-1`, ingress `127.0.0.1:8787` |
 
 - **Redeploy the game and the client:** `deploy/deploy_ovh.sh [revision]` from a checkout (committed revisions only). It builds `wildstate-game:<rev>` on the host, builds the client for `wildstate.148.113.137.67.sslip.io`, swaps both in and restarts only the game; the account and `/opt/wildstate/game` are left as they are.
-- **Compose:** `/opt/wildstate/compose.yml` (this directory's) with `compose.games.yml`, which turns this file's own Caddy off because the host's shared Caddy (`/opt/https`) serves every app there: `sudo docker compose -p wildstate -f compose.yml -f compose.games.yml <command>`.
+- **Compose:** `/opt/wildstate/compose.yml` (this directory's) with `compose.games.yml`, which turns this file's own Caddy off because the host's shared Caddy (`/opt/https`) serves every app there, and lets the account use 2 GB: `sudo docker compose -p wildstate -f compose.yml -f compose.games.yml <command>`.
 - **The account** was made fresh on 2026-11-25 on the current beta storage set; the first page set the economy up (13 faucet claims, WILD issued, five vaults). Nothing of the GCP account or the developer computer's copy was carried over.
 - SSH: `ssh -i ~/.ssh/dsm-deploy ubuntu@148.113.137.67`, allowed from the operator's address only (ufw). Open to anyone: 80, 443 and the relays.
 - The Vercel frontend (https://wildstate-dsm.vercel.app/) is still built for the dead GCP host; the browser client above replaces it.
 
+Checked from outside on 2026-12-03: `/version` answers `{"protocol":2}`, `/healthz` answers 200, and the wallet relay on 8443 answers.
+
 The sections below describe the layout the host follows (paths under `/opt/wildstate`) and the earlier GCP deployment.
+
 ## Layout on the server
 
 ```
@@ -34,7 +37,7 @@ The sections below describe the layout the host follows (paths under `/opt/wilds
   https-config/          # root-owned, mode 700
 ```
 
-The account image is built from DSM main (`e3f9b3fcd` or later), whose `crates/dsm-app-host` takes `--ingress-secret-dir`: the game reaches its account only with that secret. Build it from a `git archive` of the committed revision, apart from any working checkout. Source code in DSM is not changed for this deployment.
+The account image is built from DSM main (`e3f9b3fcd` or later; the current DSM release, v0.1.1-beta.5, includes it), whose `crates/dsm-app-host` takes `--ingress-secret-dir`: the game reaches its account only with that secret. Build it from a `git archive` of the committed revision, apart from any working checkout. Source code in DSM is not changed for this deployment.
 
 `deploy/account/Dockerfile` builds the real Rust SDK host from that checkout, using its lockfile and toolchain. `deploy/game/Dockerfile` builds the game and bundles the server (`npm run build:server`: `scripts/server.mjs` with the server module and the few packages it uses) into one file; the runtime image is Node 24 Alpine with that file and `src/tiled` only, no `node_modules` or client code. Both run as uid/gid 10001. The combined `deploy/compose.yml` uses one replica each, persistent bind mounts, restart policies and bounded logs. Multiple independent game replicas are unsupported.
 
@@ -43,9 +46,9 @@ The account image is built from DSM main (`e3f9b3fcd` or later), whose `crates/d
 - `127.0.0.1:8787`: private DSM protobuf ingress. Not exposed publicly or passed to the frontend.
   Every call carries the host's ingress secret, which the host writes to `ingress/ingress-token` at each launch (`--ingress-secret-dir /ingress`). The game container mounts `ingress/` read-only and nothing of `account/`, and re-reads the secret for every call, so a host restart needs no game restart. The account image must be built from a DSM revision whose `dsm-app-host` takes `--ingress-secret-dir`.
 - `127.0.0.1:3000`: private RPGJS listener, reached through Caddy.
-- Public `443`: HTTPS and game WebSockets at `wildstate.34.58.75.224.sslip.io`.
+- Public `443`: HTTPS and game WebSockets at `wildstate.148.113.137.67.sslip.io` (on the GCP host, `wildstate.34.58.75.224.sslip.io`).
 - Public `80`: HTTPS redirect and certificate issuance.
-- Public `8443`: wallet DSM Connect relay at `https://34.58.75.224:8443`. Its self-signed certificate is pinned by the wallet-connect code, as in the existing DSM host implementation.
+- Public `8443`: wallet DSM Connect relay at `https://148.113.137.67:8443` (on the GCP host, `https://34.58.75.224:8443`). Its self-signed certificate is pinned by the wallet-connect code, as in the existing DSM host implementation.
 
 The backend accepts browser origins `https://wildstate-dsm.vercel.app`, the Android app's bundled client at `https://appassets.androidplatform.net`, and its own HTTPS origin. `/version` reports the client protocol (`src/protocol.ts`) that clients check before connecting; deploy a backend before the frontend or APK that expects it. Map publication runs internally from trusted Tiled files, protected by `RPGJS_MAP_UPDATE_TOKEN`. Caddy rejects the public map-update route. The browser never receives that token or the account mnemonic.
 
@@ -63,9 +66,9 @@ The public HTTPS backend and wallet relay were activated. The real account SDK r
 
 Vercel's production `VITE_GAME_HOST` is `wildstate.34.58.75.224.sslip.io`. The successful production deployment `dpl_6mKHY3G6iAogPuqPzZuUApBMTaaZ` is aliased to https://wildstate-dsm.vercel.app/ and visibly displays the real cloud-hosted wallet-connect offer. Player wallet approval, reward delivery, a live trade and phone play still required verification with an actual consenting player; those actions were not simulated or claimed as tested.
 
-## Where production stands (2026-11-11)
+## Where production stood (2026-11-11)
 
-Checked from outside on 2026-11-11:
+Superseded: production was redeployed on the OVH host on 2026-11-25, with a fresh account on the current beta storage set (see the top of this file). Checked from outside on 2026-11-11:
 
 - The frontend at https://wildstate-dsm.vercel.app/ is up, built for the game server `wildstate.34.58.75.224.sslip.io`.
 - `34.58.75.224` answers ping, but nothing answers on 443 (the game) or 8443 (the wallet relay), so no player can connect.
