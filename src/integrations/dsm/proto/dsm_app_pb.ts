@@ -237,8 +237,8 @@ proto3.util.setEnumType(AnchorEnforcement, "dsm.AnchorEnforcement", [
 ]);
 
 /**
- * Whether a vault's birth publication set has reached quorum on its birth
- * storage set (see `AmmVaultSummaryV1.publication_state`).
+ * Whether a vault's birth publication set is stored on its birth
+ * storage set (three members return each object's exact bytes) (see `AmmVaultSummaryV1.publication_state`).
  *
  * @generated from enum dsm.VaultPublicationState
  */
@@ -249,15 +249,15 @@ export enum VaultPublicationState {
   UNSPECIFIED = 0,
 
   /**
-   * Frozen in the funding transaction; not every birth object has reached
-   * quorum yet. Not market-active.
+   * Frozen in the funding transaction; not every birth object is stored
+   * yet. Not market-active.
    *
    * @generated from enum value: VAULT_PUBLICATION_STATE_PENDING = 1;
    */
   PENDING = 1,
 
   /**
-   * Every birth object accepted by a quorum of the vault's birth storage set.
+   * Every birth object stored on the vault's birth storage set.
    *
    * @generated from enum value: VAULT_PUBLICATION_STATE_PUBLISHED = 2;
    */
@@ -584,7 +584,7 @@ export enum BilateralEventType {
   BILATERAL_EVENT_FAILED = 6,
 
   /**
-   * Receiver: first-transfer TOFU anchor pin admitted (trust established)
+   * Receiver: a stamped anchor pinned on its first transfer (DSM Amendment A38)
    *
    * @generated from enum value: BILATERAL_EVENT_ANCHOR_PINNED = 7;
    */
@@ -596,6 +596,13 @@ export enum BilateralEventType {
    * @generated from enum value: BILATERAL_EVENT_ANCHOR_CHANGED = 8;
    */
   BILATERAL_EVENT_ANCHOR_CHANGED = 8,
+
+  /**
+   * Either side: the counterparty's board carries no stamp of the owner's, or one that does not verify (DSM Amendment A38; payment refused, nothing pinned)
+   *
+   * @generated from enum value: BILATERAL_EVENT_ANCHOR_UNSTAMPED = 9;
+   */
+  BILATERAL_EVENT_ANCHOR_UNSTAMPED = 9,
 }
 // Retrieve enum metadata with: proto3.getEnumType(BilateralEventType)
 proto3.util.setEnumType(BilateralEventType, "dsm.BilateralEventType", [
@@ -608,6 +615,7 @@ proto3.util.setEnumType(BilateralEventType, "dsm.BilateralEventType", [
   { no: 6, name: "BILATERAL_EVENT_FAILED" },
   { no: 7, name: "BILATERAL_EVENT_ANCHOR_PINNED" },
   { no: 8, name: "BILATERAL_EVENT_ANCHOR_CHANGED" },
+  { no: 9, name: "BILATERAL_EVENT_ANCHOR_UNSTAMPED" },
 ]);
 
 /**
@@ -670,6 +678,168 @@ proto3.util.setEnumType(BilateralFailureReason, "dsm.BilateralFailureReason", [
   { no: 4, name: "FAILURE_REASON_REJECTED_BY_PEER" },
   { no: 5, name: "FAILURE_REASON_PROTOCOL_VIOLATION" },
   { no: 6, name: "FAILURE_REASON_TIMEOUT" },
+]);
+
+/**
+ * A board's one-time setup for production, from the phone alone (owner, 2026-11-11: "Not everyone
+ * has a Mac. It has to be doable from the phone"): the phone drives the board's own USB bootloader
+ * while the board is in BOOTSEL. The steps, in the runbook's order.
+ *
+ * @generated from enum dsm.AnchorBoardStepKind
+ */
+export enum AnchorBoardStepKind {
+  /**
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Step 3: the signed image into flash (flash, not OTP)
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_LOAD_IMAGE = 1;
+   */
+  LOAD_IMAGE = 1,
+
+  /**
+   * Step 5: the Non-secure app's digest
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_WRITE_DIGEST = 3;
+   */
+  WRITE_DIGEST = 3,
+
+  /**
+   * Step 6: the digest page locked
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_LOCK_DIGEST = 4;
+   */
+  LOCK_DIGEST = 4,
+
+  /**
+   * Step 7: the boot key's hash
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_WRITE_BOOT_KEY = 5;
+   */
+  WRITE_BOOT_KEY = 5,
+
+  /**
+   * Step 8: secure boot on, debug off
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_LOCKDOWN = 6;
+   */
+  LOCKDOWN = 6,
+
+  /**
+   * Step 9: reboot into the signed image, once
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_BOOT = 7;
+   */
+  BOOT = 7,
+
+  /**
+   * Step 9b: the boot pages locked, back in BOOTSEL
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_LOCK_BOOT_PAGES = 8;
+   */
+  LOCK_BOOT_PAGES = 8,
+
+  /**
+   * Step 9's check, after the lockdown and before the first boot: the release's image with one byte
+   * of its code changed is loaded and booted, the board must come back in BOOTSEL, and the signed
+   * image is loaded back. Not a burn, and never listed among the steps: `offered` names it then.
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_CHECK_CHANGED_IMAGE = 9;
+   */
+  CHECK_CHANGED_IMAGE = 9,
+
+  /**
+   * Steps 6 and 9b's page locks on a board whose bootloader may not write them (an RP2350 A2 with page
+   * 63 closed to it): the lock image (crates/dsm-anchor-lock-pages) is loaded and started after the
+   * digest, sets the digest page's and the rollback page's locks as Secure code, and the board comes
+   * back in BOOTSEL; the rows are read back and the signed image loaded again. Listed in place of Step
+   * 6 on such a board.
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_LOCK_PAGES = 10;
+   */
+  LOCK_PAGES = 10,
+
+  /**
+   * Before the board's first burn (its firmware digest blank, its lockdown not done), an image the app
+   * carries is loaded into flash and started; the board comes back as the DSM Anchor and is asked how
+   * it stands, and its answer is reported. Flash only, on the board: Step 3 loads the signed image over
+   * it. Neither image is signed, and neither is listed among the steps: `offered` names them while they
+   * may run. The owner's message, 2026-11-12: "The entire appliance setup must work from an Android
+   * phone, without a Mac or any other computer."
+   *
+   * The prepare image (the secure monitor built with `prepare_chip`): on a test part whose PTRNG Tropic
+   * Square left unconfigured, it clears CFG_START_UP[RNGTEST_DIS], for good, and erases any key the chip
+   * made before; it answers every request with how that went. Permanent on the chip.
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_PREPARE_CHIP = 11;
+   */
+  PREPARE_CHIP = 11,
+
+  /**
+   * The trial image (the secure monitor built with `bench_self_enroll`): an anchor that installs
+   * nothing permanent, for the try-run on this very board from the wallet (`anchor.tryRun`).
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_KIND_TRIAL_IMAGE = 12;
+   */
+  TRIAL_IMAGE = 12,
+}
+// Retrieve enum metadata with: proto3.getEnumType(AnchorBoardStepKind)
+proto3.util.setEnumType(AnchorBoardStepKind, "dsm.AnchorBoardStepKind", [
+  { no: 0, name: "ANCHOR_BOARD_STEP_KIND_UNSPECIFIED" },
+  { no: 1, name: "ANCHOR_BOARD_STEP_KIND_LOAD_IMAGE" },
+  { no: 3, name: "ANCHOR_BOARD_STEP_KIND_WRITE_DIGEST" },
+  { no: 4, name: "ANCHOR_BOARD_STEP_KIND_LOCK_DIGEST" },
+  { no: 5, name: "ANCHOR_BOARD_STEP_KIND_WRITE_BOOT_KEY" },
+  { no: 6, name: "ANCHOR_BOARD_STEP_KIND_LOCKDOWN" },
+  { no: 7, name: "ANCHOR_BOARD_STEP_KIND_BOOT" },
+  { no: 8, name: "ANCHOR_BOARD_STEP_KIND_LOCK_BOOT_PAGES" },
+  { no: 9, name: "ANCHOR_BOARD_STEP_KIND_CHECK_CHANGED_IMAGE" },
+  { no: 10, name: "ANCHOR_BOARD_STEP_KIND_LOCK_PAGES" },
+  { no: 11, name: "ANCHOR_BOARD_STEP_KIND_PREPARE_CHIP" },
+  { no: 12, name: "ANCHOR_BOARD_STEP_KIND_TRIAL_IMAGE" },
+]);
+
+/**
+ * @generated from enum dsm.AnchorBoardStepState
+ */
+export enum AnchorBoardStepState {
+  /**
+   * @generated from enum value: ANCHOR_BOARD_STEP_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ANCHOR_BOARD_STEP_STATE_DONE = 1;
+   */
+  DONE = 1,
+
+  /**
+   * @generated from enum value: ANCHOR_BOARD_STEP_STATE_NEXT = 2;
+   */
+  NEXT = 2,
+
+  /**
+   * @generated from enum value: ANCHOR_BOARD_STEP_STATE_LATER = 3;
+   */
+  LATER = 3,
+
+  /**
+   * the board's bootloader cannot write what is left: `refused` says why
+   *
+   * @generated from enum value: ANCHOR_BOARD_STEP_STATE_BLOCKED = 4;
+   */
+  BLOCKED = 4,
+}
+// Retrieve enum metadata with: proto3.getEnumType(AnchorBoardStepState)
+proto3.util.setEnumType(AnchorBoardStepState, "dsm.AnchorBoardStepState", [
+  { no: 0, name: "ANCHOR_BOARD_STEP_STATE_UNSPECIFIED" },
+  { no: 1, name: "ANCHOR_BOARD_STEP_STATE_DONE" },
+  { no: 2, name: "ANCHOR_BOARD_STEP_STATE_NEXT" },
+  { no: 3, name: "ANCHOR_BOARD_STEP_STATE_LATER" },
+  { no: 4, name: "ANCHOR_BOARD_STEP_STATE_BLOCKED" },
 ]);
 
 /**
@@ -894,6 +1064,29 @@ proto3.util.setEnumType(BleFrameType, "dsm.BleFrameType", [
   { no: 12, name: "BLE_FRAME_TYPE_BILATERAL_CONFIRM" },
   { no: 13, name: "BLE_FRAME_TYPE_DEVICE_ADMISSION_REQUEST" },
   { no: 14, name: "BLE_FRAME_TYPE_DEVICE_ADMISSION_RESPONSE" },
+]);
+
+/**
+ * The push service a doorbell rings through: Firebase Cloud Messaging for an
+ * Android phone, the Apple Push Notification service for an iPhone.
+ *
+ * @generated from enum dsm.PushService
+ */
+export enum PushService {
+  /**
+   * @generated from enum value: PUSH_SERVICE_FCM = 0;
+   */
+  FCM = 0,
+
+  /**
+   * @generated from enum value: PUSH_SERVICE_APNS = 1;
+   */
+  APNS = 1,
+}
+// Retrieve enum metadata with: proto3.getEnumType(PushService)
+proto3.util.setEnumType(PushService, "dsm.PushService", [
+  { no: 0, name: "PUSH_SERVICE_FCM" },
+  { no: 1, name: "PUSH_SERVICE_APNS" },
 ]);
 
 /**
@@ -1463,6 +1656,20 @@ export enum ConnectScopeKind {
    * @generated from enum value: CONNECT_SCOPE_KIND_CONTACTS = 7;
    */
   CONTACTS = 7,
+
+  /**
+   * sign and store writes at the cells the application names, as one of each cell's writers (DSM Amendment A35)
+   *
+   * @generated from enum value: CONNECT_SCOPE_KIND_APP_CELL = 9;
+   */
+  APP_CELL = 9,
+
+  /**
+   * commit amounts to what the application names, every outcome returning them to the wallet, and take them back (DSM Amendment A35)
+   *
+   * @generated from enum value: CONNECT_SCOPE_KIND_CONTRIBUTE = 8;
+   */
+  CONTRIBUTE = 8,
 }
 // Retrieve enum metadata with: proto3.getEnumType(ConnectScopeKind)
 proto3.util.setEnumType(ConnectScopeKind, "dsm.ConnectScopeKind", [
@@ -1474,6 +1681,8 @@ proto3.util.setEnumType(ConnectScopeKind, "dsm.ConnectScopeKind", [
   { no: 5, name: "CONNECT_SCOPE_KIND_ESCROW" },
   { no: 6, name: "CONNECT_SCOPE_KIND_DUEL" },
   { no: 7, name: "CONNECT_SCOPE_KIND_CONTACTS" },
+  { no: 9, name: "CONNECT_SCOPE_KIND_APP_CELL" },
+  { no: 8, name: "CONNECT_SCOPE_KIND_CONTRIBUTE" },
 ]);
 
 /**
@@ -1692,6 +1901,27 @@ export enum ConnectFact {
    * @generated from enum value: CONNECT_FACT_DUEL_SETTLED = 9;
    */
   DUEL_SETTLED = 9,
+
+  /**
+   * the wallet's Active vault holds the amount under exactly the contribution template, on the wallet's verdict cell for the commitment
+   *
+   * @generated from enum value: CONNECT_FACT_CONTRIBUTED = 11;
+   */
+  CONTRIBUTED = 11,
+
+  /**
+   * the session's wallet's write of exactly the asked payload holds the cell this account derives, final
+   *
+   * @generated from enum value: CONNECT_FACT_APP_CELL_HELD = 13;
+   */
+  APP_CELL_HELD = 13,
+
+  /**
+   * each named vault is a contribution of the wallet's, Retired, and its cell's final verdict returned it to the wallet
+   *
+   * @generated from enum value: CONNECT_FACT_CONTRIBUTION_RELEASED = 12;
+   */
+  CONTRIBUTION_RELEASED = 12,
 }
 // Retrieve enum metadata with: proto3.getEnumType(ConnectFact)
 proto3.util.setEnumType(ConnectFact, "dsm.ConnectFact", [
@@ -1706,6 +1936,9 @@ proto3.util.setEnumType(ConnectFact, "dsm.ConnectFact", [
   { no: 8, name: "CONNECT_FACT_DUEL_WITHDRAWN" },
   { no: 10, name: "CONNECT_FACT_SIGNED" },
   { no: 9, name: "CONNECT_FACT_DUEL_SETTLED" },
+  { no: 11, name: "CONNECT_FACT_CONTRIBUTED" },
+  { no: 13, name: "CONNECT_FACT_APP_CELL_HELD" },
+  { no: 12, name: "CONNECT_FACT_CONTRIBUTION_RELEASED" },
 ]);
 
 /**
@@ -8928,8 +9161,8 @@ export class PeerTransferAcceptanceEvidenceV1 extends Message<PeerTransferAccept
  * admitted into validated R_econ: it is constructed and frozen in the accept
  * transaction (every field is an output of the build), HELD, and promoted to
  * deliverable in the SAME terminal transaction that records ECON_ADMITTED.
- * Sender finalization requires this release AND an independent quorum read of
- * the recipient's register cell at the named position (post-root + manifest
+ * Sender finalization requires this release AND an independent read of
+ * the recipient's register cell, final by its route chain, at the named position (post-root + manifest
  * address must match) — never the recipient's private "admitted" flag.
  *
  * @generated from message dsm.RecipientEconomicReleaseBodyV1
@@ -11775,7 +12008,7 @@ export class BilateralPrepareRequest extends Message<BilateralPrepareRequest> {
   expectedCounterpartyStateHash?: Hash32;
 
   /**
-   * Sender's SPHINCS+ SPX256s public key for offline verification
+   * Sender's SPHINCS+ SPX256f public key for offline verification
    *
    * @generated from field: bytes sender_signing_public_key = 7;
    */
@@ -11797,7 +12030,8 @@ export class BilateralPrepareRequest extends Message<BilateralPrepareRequest> {
 
   /**
    * Sender's ML-KEM-768 encapsulation key (1184 bytes). The device Kyber keypair is
-   * derived from the wallet master secret ("DSM/kyber\0"). The receiver refuses the
+   * derived from the wallet master secret (keyed-BLAKE3(Smaster, "DSM/ml-kem-identity/v1"
+   * || 0x00 || "ML-KEM-768")). The receiver refuses the
    * prepare unless it equals the key pinned on the sender's contact record; nothing
    * sent is stored.
    *
@@ -11876,7 +12110,8 @@ export class BilateralPrepareRequest extends Message<BilateralPrepareRequest> {
  * A discloses its fused-anchor pin material so B can PIN it under the ALREADY-verified contact,
  * bound to THIS transfer's state transition (never a standalone/implicit pin). pk_chip is the
  * resident TROPIC01 ECC public key that verifies the release's σ^chip; a disclosure without it is
- * rejected (no partial v2 pin).
+ * rejected (no partial v2 pin). The board's stamp rides every disclosure and is checked every time
+ * (DSM Amendment A38).
  *
  * @generated from message dsm.AnchorDisclosure
  */
@@ -11925,6 +12160,16 @@ export class AnchorDisclosure extends Message<AnchorDisclosure> {
    */
   birthCommitment = new Uint8Array(0);
 
+  /**
+   * The owner's stamp on this board (DSM Amendment A38, owner, 2026-11-18): his BLAKE3-SPHINCS+
+   * SPX128f signature over H("DSM/anchor/board-stamp/v1" ‖ anchor_id ‖ commit(pk_host) ‖
+   * commit(pk_chip)), which the board keeps and reports. A board is admitted only when it verifies
+   * under the stamp key the wallet carries. Empty when the board carries none; it is then refused.
+   *
+   * @generated from field: bytes board_stamp = 11;
+   */
+  boardStamp = new Uint8Array(0);
+
   constructor(data?: PartialMessage<AnchorDisclosure>) {
     super();
     proto3.util.initPartial(data, this);
@@ -11940,6 +12185,7 @@ export class AnchorDisclosure extends Message<AnchorDisclosure> {
     { no: 5, name: "policy_hash", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 9, name: "pk_chip", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 10, name: "birth_commitment", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 11, name: "board_stamp", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnchorDisclosure {
@@ -11984,7 +12230,7 @@ export class BilateralPrepareResponse extends Message<BilateralPrepareResponse> 
   localStateHash?: Hash32;
 
   /**
-   * SPHINCS+ SPX256s public key for bilateral verification (64 bytes)
+   * SPHINCS+ SPX256f public key for bilateral verification (64 bytes)
    * CRITICAL: This allows the sender to update their contact's signing key
    * when receiving the accept response, enabling session registration for future transfers.
    *
@@ -12023,8 +12269,8 @@ export class BilateralPrepareResponse extends Message<BilateralPrepareResponse> 
   /**
    * The receiver's board (owner, 2026-11-07: an offline payment needs a board on both sides): the
    * pin material of the anchor whose board drew receiver_challenge and will commit the receive, its
-   * bundle under local_signature. The sender pins it on first use, as a receiver pins a sender's,
-   * and checks the step's acknowledgement under it.
+   * bundle under local_signature. The sender pins it only when it carries the owner's stamp (DSM
+   * Amendment A38), as a receiver pins a sender's, and checks the step's acknowledgement under it.
    *
    * @generated from field: dsm.AnchorDisclosure receiver_anchor = 11;
    */
@@ -12756,21 +13002,23 @@ export class BilateralConfirmRequest extends Message<BilateralConfirmRequest> {
 
   /**
    * Receiver-admit fold: A's fused-anchor pin disclosure, present iff this confirm carries a bearer
-   * release. B pins it TOFU on the first transfer (already-verified contact, bound to this
-   * transfer) and verifies same-anchor on every subsequent one. Absent for ordinary transfers.
+   * release. B pins it on the first transfer (already-verified contact, bound to this transfer)
+   * only when the board carries the owner's stamp (DSM Amendment A38), and on every later one
+   * verifies the same anchor and the stamp again. Absent for ordinary transfers.
    *
    * @generated from field: dsm.AnchorDisclosure anchor_disclosure = 15;
    */
   anchorDisclosure?: AnchorDisclosure;
 
   /**
-   * The sender's offline spends since the boundary of its online history that left the account
-   * its receivers recorded, in order, ending where this spend starts (SA-116). Empty when this
-   * spend starts at that account.
+   * The steps of the sender's offline account since the boundary of its online history that left
+   * the account its receivers recorded, in order, ending where this spend starts: its spends
+   * (SA-116), the receives its own board committed and the unloads of what it received. Empty
+   * when this spend starts at that account.
    *
-   * @generated from field: dsm.OfflineSpendChain offline_spend_chain = 16;
+   * @generated from field: dsm.OfflineAccountChain offline_account_chain = 17;
    */
-  offlineSpendChain?: OfflineSpendChain;
+  offlineAccountChain?: OfflineAccountChain;
 
   constructor(data?: PartialMessage<BilateralConfirmRequest>) {
     super();
@@ -12787,7 +13035,7 @@ export class BilateralConfirmRequest extends Message<BilateralConfirmRequest> {
     { no: 8, name: "pre_entropy", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 12, name: "offline_release", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 15, name: "anchor_disclosure", kind: "message", T: AnchorDisclosure },
-    { no: 16, name: "offline_spend_chain", kind: "message", T: OfflineSpendChain },
+    { no: 17, name: "offline_account_chain", kind: "message", T: OfflineAccountChain },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BilateralConfirmRequest {
@@ -13299,8 +13547,10 @@ export class StepWriteOfflineReceive extends Message<StepWriteOfflineReceive> {
 
 /**
  * The unload of a payment received offline, as an offline account's step: the account as it stood
- * before, and what it held received of the payment's asset. After is derived — less the payment's
- * amount — by folding account_path from pre_account_root.
+ * before, what it held received of the payment's asset, and the counter and frontier its board
+ * signed the unload at (DSM Amendment A39). After is derived — less the payment's
+ * amount, the counter's step and the frontier's advance — by folding account_paths from
+ * pre_account_root.
  *
  * @generated from message dsm.StepWriteOfflineSettle
  */
@@ -13316,9 +13566,24 @@ export class StepWriteOfflineSettle extends Message<StepWriteOfflineSettle> {
   preReceived = protoInt64.zero;
 
   /**
-   * @generated from field: dsm.SmtPath account_path = 3;
+   * @generated from field: uint64 pre_counter = 4;
    */
-  accountPath?: SmtPath;
+  preCounter = protoInt64.zero;
+
+  /**
+   * @generated from field: bytes pre_frontier = 5;
+   */
+  preFrontier = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes next_frontier = 6;
+   */
+  nextFrontier = new Uint8Array(0);
+
+  /**
+   * @generated from field: repeated dsm.SmtPath account_paths = 7;
+   */
+  accountPaths: SmtPath[] = [];
 
   constructor(data?: PartialMessage<StepWriteOfflineSettle>) {
     super();
@@ -13330,7 +13595,10 @@ export class StepWriteOfflineSettle extends Message<StepWriteOfflineSettle> {
   static readonly fields: FieldList = proto3.util.newFieldList(() => [
     { no: 1, name: "pre_account_root", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 2, name: "pre_received", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
-    { no: 3, name: "account_path", kind: "message", T: SmtPath },
+    { no: 4, name: "pre_counter", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 5, name: "pre_frontier", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 6, name: "next_frontier", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 7, name: "account_paths", kind: "message", T: SmtPath, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): StepWriteOfflineSettle {
@@ -13518,45 +13786,6 @@ export class OfflineSpendHop extends Message<OfflineSpendHop> {
 }
 
 /**
- * An offline account's spends, in order.
- *
- * @generated from message dsm.OfflineSpendChain
- */
-export class OfflineSpendChain extends Message<OfflineSpendChain> {
-  /**
-   * @generated from field: repeated dsm.OfflineSpendHop hops = 1;
-   */
-  hops: OfflineSpendHop[] = [];
-
-  constructor(data?: PartialMessage<OfflineSpendChain>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "dsm.OfflineSpendChain";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "hops", kind: "message", T: OfflineSpendHop, repeated: true },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): OfflineSpendChain {
-    return new OfflineSpendChain().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): OfflineSpendChain {
-    return new OfflineSpendChain().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): OfflineSpendChain {
-    return new OfflineSpendChain().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: OfflineSpendChain | PlainMessage<OfflineSpendChain> | undefined, b: OfflineSpendChain | PlainMessage<OfflineSpendChain> | undefined): boolean {
-    return proto3.util.equals(OfflineSpendChain, a, b);
-  }
-}
-
-/**
  * One offline-bearer receive into an offline account as the receiver's board committed it: its
  * receive commit's release (dsm.anchor.OfflineRelease, its offline-state proofs attached), which
  * is the acknowledgement the payer kept, the receive's account witness, and what it received.
@@ -13642,6 +13871,14 @@ export class OfflineSettleHop extends Message<OfflineSettleHop> {
    */
   settlementId = new Uint8Array(0);
 
+  /**
+   * The board's release of the unload (a dsm.anchor.OfflineRelease, its offline-state proofs
+   * attached): signed at the board's next counter, as every step of the account is.
+   *
+   * @generated from field: bytes release = 5;
+   */
+  release = new Uint8Array(0);
+
   constructor(data?: PartialMessage<OfflineSettleHop>) {
     super();
     proto3.util.initPartial(data, this);
@@ -13654,6 +13891,7 @@ export class OfflineSettleHop extends Message<OfflineSettleHop> {
     { no: 2, name: "asset", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 3, name: "amount", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 4, name: "settlement_id", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 5, name: "release", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): OfflineSettleHop {
@@ -13730,6 +13968,45 @@ export class OfflineAccountHop extends Message<OfflineAccountHop> {
 
   static equals(a: OfflineAccountHop | PlainMessage<OfflineAccountHop> | undefined, b: OfflineAccountHop | PlainMessage<OfflineAccountHop> | undefined): boolean {
     return proto3.util.equals(OfflineAccountHop, a, b);
+  }
+}
+
+/**
+ * An offline account's steps since one of its boundaries, in order.
+ *
+ * @generated from message dsm.OfflineAccountChain
+ */
+export class OfflineAccountChain extends Message<OfflineAccountChain> {
+  /**
+   * @generated from field: repeated dsm.OfflineAccountHop hops = 1;
+   */
+  hops: OfflineAccountHop[] = [];
+
+  constructor(data?: PartialMessage<OfflineAccountChain>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.OfflineAccountChain";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "hops", kind: "message", T: OfflineAccountHop, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): OfflineAccountChain {
+    return new OfflineAccountChain().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): OfflineAccountChain {
+    return new OfflineAccountChain().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): OfflineAccountChain {
+    return new OfflineAccountChain().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: OfflineAccountChain | PlainMessage<OfflineAccountChain> | undefined, b: OfflineAccountChain | PlainMessage<OfflineAccountChain> | undefined): boolean {
+    return proto3.util.equals(OfflineAccountChain, a, b);
   }
 }
 
@@ -14088,6 +14365,218 @@ export class AnchorTryRunResponse extends Message<AnchorTryRunResponse> {
 
   static equals(a: AnchorTryRunResponse | PlainMessage<AnchorTryRunResponse> | undefined, b: AnchorTryRunResponse | PlainMessage<AnchorTryRunResponse> | undefined): boolean {
     return proto3.util.equals(AnchorTryRunResponse, a, b);
+  }
+}
+
+/**
+ * @generated from message dsm.AnchorBoardStep
+ */
+export class AnchorBoardStep extends Message<AnchorBoardStep> {
+  /**
+   * @generated from field: dsm.AnchorBoardStepKind kind = 1;
+   */
+  kind = AnchorBoardStepKind.UNSPECIFIED;
+
+  /**
+   * @generated from field: dsm.AnchorBoardStepState state = 2;
+   */
+  state = AnchorBoardStepState.UNSPECIFIED;
+
+  /**
+   * it burns OTP: it can never be undone
+   *
+   * @generated from field: bool permanent = 3;
+   */
+  permanent = false;
+
+  /**
+   * what it does, as the person reads it
+   *
+   * @generated from field: string name = 4;
+   */
+  name = "";
+
+  constructor(data?: PartialMessage<AnchorBoardStep>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.AnchorBoardStep";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "kind", kind: "enum", T: proto3.getEnumType(AnchorBoardStepKind) },
+    { no: 2, name: "state", kind: "enum", T: proto3.getEnumType(AnchorBoardStepState) },
+    { no: 3, name: "permanent", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 4, name: "name", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnchorBoardStep {
+    return new AnchorBoardStep().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnchorBoardStep {
+    return new AnchorBoardStep().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnchorBoardStep {
+    return new AnchorBoardStep().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnchorBoardStep | PlainMessage<AnchorBoardStep> | undefined, b: AnchorBoardStep | PlainMessage<AnchorBoardStep> | undefined): boolean {
+    return proto3.util.equals(AnchorBoardStep, a, b);
+  }
+}
+
+/**
+ * `anchor.board.read`, and the answer to every `anchor.board.step`: the board in BOOTSEL as its own
+ * bootloader shows it, read fresh from its OTP every time, and where its setup stands.
+ *
+ * @generated from message dsm.AnchorBoardResponse
+ */
+export class AnchorBoardResponse extends Message<AnchorBoardResponse> {
+  /**
+   * a board in BOOTSEL is on USB and the phone may use it
+   *
+   * @generated from field: bool board_connected = 1;
+   */
+  boardConnected = false;
+
+  /**
+   * its RP2350 chip id, 16 hexadecimal digits, as its bootloader names it
+   *
+   * @generated from field: string chip_id = 2;
+   */
+  chipId = "";
+
+  /**
+   * the production release this app carries, or why it carries none
+   *
+   * @generated from field: string release = 3;
+   */
+  release = "";
+
+  /**
+   * @generated from field: repeated dsm.AnchorBoardStep steps = 4;
+   */
+  steps: AnchorBoardStep[] = [];
+
+  /**
+   * why the setup cannot go on, or why the last step stopped
+   *
+   * @generated from field: string refused = 5;
+   */
+  refused = "";
+
+  /**
+   * what the read-only check found beyond blank (lock rows already set)
+   *
+   * @generated from field: repeated string found = 6;
+   */
+  found: string[] = [];
+
+  /**
+   * What the last step did: each row and byte it wrote, confirmed by its read-back, and what the board
+   * answered after it.
+   *
+   * @generated from field: repeated string written = 7;
+   */
+  written: string[] = [];
+
+  /**
+   * every step is done: the board goes on to its install
+   *
+   * @generated from field: bool done = 8;
+   */
+  done = false;
+
+  /**
+   * What the board takes now besides its next step, each on its own and each with its name and whether
+   * it can be undone (its state NEXT): the prepare and the trial image before its first burn, and the
+   * changed-image check before its first boot.
+   *
+   * @generated from field: repeated dsm.AnchorBoardStep offered = 9;
+   */
+  offered: AnchorBoardStep[] = [];
+
+  constructor(data?: PartialMessage<AnchorBoardResponse>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.AnchorBoardResponse";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "board_connected", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 2, name: "chip_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "release", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 4, name: "steps", kind: "message", T: AnchorBoardStep, repeated: true },
+    { no: 5, name: "refused", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 6, name: "found", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 7, name: "written", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 8, name: "done", kind: "scalar", T: 8 /* ScalarType.BOOL */ },
+    { no: 9, name: "offered", kind: "message", T: AnchorBoardStep, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnchorBoardResponse {
+    return new AnchorBoardResponse().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnchorBoardResponse {
+    return new AnchorBoardResponse().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnchorBoardResponse {
+    return new AnchorBoardResponse().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnchorBoardResponse | PlainMessage<AnchorBoardResponse> | undefined, b: AnchorBoardResponse | PlainMessage<AnchorBoardResponse> | undefined): boolean {
+    return proto3.util.equals(AnchorBoardResponse, a, b);
+  }
+}
+
+/**
+ * `anchor.board.step`: run the board's next step. The person types back the chip id the board read
+ * named, so a step only ever reaches the board they are looking at.
+ *
+ * @generated from message dsm.AnchorBoardStepRequest
+ */
+export class AnchorBoardStepRequest extends Message<AnchorBoardStepRequest> {
+  /**
+   * @generated from field: dsm.AnchorBoardStepKind step = 1;
+   */
+  step = AnchorBoardStepKind.UNSPECIFIED;
+
+  /**
+   * @generated from field: string chip_id = 2;
+   */
+  chipId = "";
+
+  constructor(data?: PartialMessage<AnchorBoardStepRequest>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.AnchorBoardStepRequest";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "step", kind: "enum", T: proto3.getEnumType(AnchorBoardStepKind) },
+    { no: 2, name: "chip_id", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AnchorBoardStepRequest {
+    return new AnchorBoardStepRequest().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): AnchorBoardStepRequest {
+    return new AnchorBoardStepRequest().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): AnchorBoardStepRequest {
+    return new AnchorBoardStepRequest().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: AnchorBoardStepRequest | PlainMessage<AnchorBoardStepRequest> | undefined, b: AnchorBoardStepRequest | PlainMessage<AnchorBoardStepRequest> | undefined): boolean {
+    return proto3.util.equals(AnchorBoardStepRequest, a, b);
   }
 }
 
@@ -17949,6 +18438,112 @@ export class B0xWaitResponse extends Message<B0xWaitResponse> {
 }
 
 /**
+ * A device's doorbell on a node: an entry that lands on any of these spools
+ * makes the node send one empty push, through `service`, to `push_token`. The
+ * push carries nothing; the device wakes and reads its spools as it always
+ * does. Only the holder of `key` replaces or removes this doorbell: a doorbell
+ * is named by the hash of its key, and a device derives a key of its own for
+ * each node. Nothing about a doorbell enters what any device or node verifies.
+ *
+ * @generated from message dsm.B0xDoorbell
+ */
+export class B0xDoorbell extends Message<B0xDoorbell> {
+  /**
+   * @generated from field: bytes key = 1;
+   */
+  key = new Uint8Array(0);
+
+  /**
+   * FCM: the app's registration token. APNs: the device token's bytes,
+   * Base32 Crockford.
+   *
+   * @generated from field: string push_token = 2;
+   */
+  pushToken = "";
+
+  /**
+   * spool keys, Base32 Crockford of 32 bytes
+   *
+   * @generated from field: repeated string addresses = 3;
+   */
+  addresses: string[] = [];
+
+  /**
+   * @generated from field: dsm.PushService service = 4;
+   */
+  service = PushService.FCM;
+
+  constructor(data?: PartialMessage<B0xDoorbell>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.B0xDoorbell";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "push_token", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+    { no: 3, name: "addresses", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
+    { no: 4, name: "service", kind: "enum", T: proto3.getEnumType(PushService) },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): B0xDoorbell {
+    return new B0xDoorbell().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): B0xDoorbell {
+    return new B0xDoorbell().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): B0xDoorbell {
+    return new B0xDoorbell().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: B0xDoorbell | PlainMessage<B0xDoorbell> | undefined, b: B0xDoorbell | PlainMessage<B0xDoorbell> | undefined): boolean {
+    return proto3.util.equals(B0xDoorbell, a, b);
+  }
+}
+
+/**
+ * Take down the doorbell `key` names.
+ *
+ * @generated from message dsm.B0xDoorbellRemove
+ */
+export class B0xDoorbellRemove extends Message<B0xDoorbellRemove> {
+  /**
+   * @generated from field: bytes key = 1;
+   */
+  key = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<B0xDoorbellRemove>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.B0xDoorbellRemove";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): B0xDoorbellRemove {
+    return new B0xDoorbellRemove().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): B0xDoorbellRemove {
+    return new B0xDoorbellRemove().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): B0xDoorbellRemove {
+    return new B0xDoorbellRemove().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: B0xDoorbellRemove | PlainMessage<B0xDoorbellRemove> | undefined, b: B0xDoorbellRemove | PlainMessage<B0xDoorbellRemove> | undefined): boolean {
+    return proto3.util.equals(B0xDoorbellRemove, a, b);
+  }
+}
+
+/**
  * =============================== ENVELOPE ============================
  * The sender of an addressed envelope. A local answer (this device's Core or
  * SDK answering its own caller) makes no sender claim and carries no Headers.
@@ -18558,6 +19153,14 @@ export class Envelope extends Message<Envelope> {
     case: "anchorTryRunResponse";
   } | {
     /**
+     * A board's one-time setup from the phone, through its own bootloader (`anchor.board.*`).
+     *
+     * @generated from field: dsm.AnchorBoardResponse anchor_board_response = 143;
+     */
+    value: AnchorBoardResponse;
+    case: "anchorBoardResponse";
+  } | {
+    /**
      * Offline-cash load/unload (two-regime money model): device-bound allocation balance.
      *
      * @generated from field: dsm.OfflineCashResponse offline_cash_response = 113;
@@ -18833,6 +19436,7 @@ export class Envelope extends Message<Envelope> {
     { no: 109, name: "device_admission", kind: "message", T: AddDeviceAdmissionV1, oneof: "payload" },
     { no: 112, name: "anchor_status_response", kind: "message", T: AnchorStatusResponse, oneof: "payload" },
     { no: 141, name: "anchor_try_run_response", kind: "message", T: AnchorTryRunResponse, oneof: "payload" },
+    { no: 143, name: "anchor_board_response", kind: "message", T: AnchorBoardResponse, oneof: "payload" },
     { no: 113, name: "offline_cash_response", kind: "message", T: OfflineCashResponse, oneof: "payload" },
     { no: 116, name: "token_burn_response", kind: "message", T: TokenBurnResponse, oneof: "payload" },
     { no: 117, name: "token_fee_schedule_response", kind: "message", T: TokenFeeScheduleResponse, oneof: "payload" },
@@ -18935,7 +19539,9 @@ export class SealedEnvelopeV1 extends Message<SealedEnvelopeV1> {
  * ===================== Device directory (owner, 2026-09-23) =====================
  * Each device writes its own entry, signed with its AK, to the keyed cell
  * H(DSM/device-directory-key/v1, genesis, device_id) under the namespace
- * DSM/device-directory/v1. Nodes store every entry and check nothing; a reader
+ * DSM/device-directory/v1. A member keeps an entry only when the write's AK and
+ * AttA hash to the device id its address names and the AK signed the write
+ * (DSM Amendment A41); a reader
  * keeps the entry whose AK hashes (with AttA) to the device id, whose
  * signature verifies and whose evidence proves, by P0-P6, its AK as the owner
  * authority of the device under its genesis (DSM Amendment A18), highest
@@ -18989,6 +19595,24 @@ export class DeviceDirectoryEntryBodyV1 extends Message<DeviceDirectoryEntryBody
    */
   authorityEvidence = new Uint8Array(0);
 
+  /**
+   * DSM Amendment A37: the device's first-inbox lock (SPHINCS+, never the AK).
+   * Every relationship's first inbox this device writes is the route bound to
+   * it, so only this device writes there.
+   *
+   * @generated from field: bytes first_inbox_lock_public_key = 9;
+   */
+  firstInboxLockPublicKey = new Uint8Array(0);
+
+  /**
+   * The device's cell lock (SPHINCS+, never the AK nor the first-inbox lock).
+   * Every cell this device owns is its route bound to it, so only this device
+   * writes there (owner ruling, 2026-11-19).
+   *
+   * @generated from field: bytes cell_lock_public_key = 10;
+   */
+  cellLockPublicKey = new Uint8Array(0);
+
   constructor(data?: PartialMessage<DeviceDirectoryEntryBodyV1>) {
     super();
     proto3.util.initPartial(data, this);
@@ -19005,6 +19629,8 @@ export class DeviceDirectoryEntryBodyV1 extends Message<DeviceDirectoryEntryBody
     { no: 6, name: "counter", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 7, name: "authority_position", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 8, name: "authority_evidence", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 9, name: "first_inbox_lock_public_key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 10, name: "cell_lock_public_key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeviceDirectoryEntryBodyV1 {
@@ -19066,6 +19692,67 @@ export class DeviceDirectoryEntryV1 extends Message<DeviceDirectoryEntryV1> {
 
   static equals(a: DeviceDirectoryEntryV1 | PlainMessage<DeviceDirectoryEntryV1> | undefined, b: DeviceDirectoryEntryV1 | PlainMessage<DeviceDirectoryEntryV1> | undefined): boolean {
     return proto3.util.equals(DeviceDirectoryEntryV1, a, b);
+  }
+}
+
+/**
+ * The tokens a device has added (owner, 2026-11-21): kept in the device's own
+ * directory cell beside its entry, so a contact reads which tokens the device
+ * can be sent before it offers one. policy_commits are 32 bytes each, distinct
+ * and ascending; the signature is SPHINCS+ by the device's AK over the digest
+ * of this message with the signature empty.
+ *
+ * @generated from message dsm.DeviceTokenListV1
+ */
+export class DeviceTokenListV1 extends Message<DeviceTokenListV1> {
+  /**
+   * @generated from field: bytes genesis = 1;
+   */
+  genesis = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes device_id = 2;
+   */
+  deviceId = new Uint8Array(0);
+
+  /**
+   * @generated from field: repeated bytes policy_commits = 3;
+   */
+  policyCommits: Uint8Array[] = [];
+
+  /**
+   * @generated from field: bytes signature = 4;
+   */
+  signature = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<DeviceTokenListV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.DeviceTokenListV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "genesis", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "device_id", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "policy_commits", kind: "scalar", T: 12 /* ScalarType.BYTES */, repeated: true },
+    { no: 4, name: "signature", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DeviceTokenListV1 {
+    return new DeviceTokenListV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DeviceTokenListV1 {
+    return new DeviceTokenListV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DeviceTokenListV1 {
+    return new DeviceTokenListV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DeviceTokenListV1 | PlainMessage<DeviceTokenListV1> | undefined, b: DeviceTokenListV1 | PlainMessage<DeviceTokenListV1> | undefined): boolean {
+    return proto3.util.equals(DeviceTokenListV1, a, b);
   }
 }
 
@@ -22703,7 +23390,7 @@ export class ContactQrV3 extends Message<ContactQrV3> {
   genesisHash = new Uint8Array(0);
 
   /**
-   * SPHINCS+ SPX256s public key for bilateral verification
+   * SPHINCS+ SPX256f public key for bilateral verification
    *
    * @generated from field: bytes signing_public_key = 6;
    */
@@ -23279,7 +23966,7 @@ export class ContactAddResponse extends Message<ContactAddResponse> {
   bleAddress = "";
 
   /**
-   * SPHINCS+ SPX256s public key for bilateral verification
+   * SPHINCS+ SPX256f public key for bilateral verification
    *
    * @generated from field: bytes signing_public_key = 12;
    */
@@ -23311,6 +23998,16 @@ export class ContactAddResponse extends Message<ContactAddResponse> {
    */
   relationshipState = RelationshipState.UNSPECIFIED;
 
+  /**
+   * The tokens this wallet can send the contact (owner, 2026-11-21), by the
+   * ids balance.list names them with: the protocol's own assets, and each
+   * token of this wallet's the contact has added, as its own signed lists
+   * state. The Send screen offers the contact no other. Set on contacts.list.
+   *
+   * @generated from field: repeated string sendable_token_ids = 17;
+   */
+  sendableTokenIds: string[] = [];
+
   constructor(data?: PartialMessage<ContactAddResponse>) {
     super();
     proto3.util.initPartial(data, this);
@@ -23332,6 +24029,7 @@ export class ContactAddResponse extends Message<ContactAddResponse> {
     { no: 14, name: "pairing", kind: "enum", T: proto3.getEnumType(ContactPairingPhase) },
     { no: 15, name: "profile", kind: "message", T: ContactProfileV1 },
     { no: 16, name: "relationship_state", kind: "enum", T: proto3.getEnumType(RelationshipState) },
+    { no: 17, name: "sendable_token_ids", kind: "scalar", T: 9 /* ScalarType.STRING */, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ContactAddResponse {
@@ -23708,7 +24406,7 @@ export class ReceiptCountersignB extends Message<ReceiptCountersignB> {
  * transition and both sides' canonical heads for it, signed by the sender's
  * per-step EK for that transition (the same key the recipient chained
  * `ek_pk_a` for). The sender's gate is released only once this artifact
- * reaches storage quorum; the recipient's next origination is released only
+ * is stored (three members return its exact bytes); the recipient's next origination is released only
  * once it verifies it. Method `relationship.finalized.v1`; deterministic id
  * derived from the artifact digest; frozen route = the recipient's route.
  *
@@ -23889,7 +24587,9 @@ export class RelationshipWriteKeyOfferV1 extends Message<RelationshipWriteKeyOff
  * and the key are public keys, the instance an opaque hash. `grant_id` is
  * BLAKE3 under DSM/relationship-write-grant-id/v1 over fields 1-4; the lock
  * signs BLAKE3 under DSM/relationship-write-grant/v1 over fields 1-5, in tag
- * order. A node checks it under the key an inbox's first write fixed.
+ * order. A node checks it under the key the inbox address is bound to: the
+ * writer's first-inbox lock at a first inbox (DSM Amendment A37), the
+ * recipient's write lock at every later one.
  *
  * @generated from message dsm.RelationshipWriteGrantV1
  */
@@ -24103,10 +24803,10 @@ export class RelationshipWriteAuthorizationV1 extends Message<RelationshipWriteA
  * grant of the writer's key, the writer's signature over BLAKE3 under
  * DSM/spool-write/v1 of the address (32 bytes), the message id (16 bytes)
  * and BLAKE3 under DSM/spool-write-envelope/v1 of the envelope, and the
- * inbox's route digest. The address is the route digest bound to the key
- * (every inbox after a relationship's first) or the digest's open address
- * (the first inbox, whose key its first write fixes). The node stores the
- * envelope alone.
+ * inbox's route digest. The address is the route digest bound to the key:
+ * the writer's published first-inbox lock at a relationship's first inbox
+ * (DSM Amendment A37), the recipient's write lock at every later one. The
+ * node stores the envelope alone.
  *
  * @generated from message dsm.SpoolWriteV1
  */
@@ -24702,11 +25402,11 @@ export class OfflineAllocationView extends Message<OfflineAllocationView> {
 
 /**
  * One payment this device received offline and holds pending: its value
- * settles online only once the payer's return online exposes its signed spend
- * chain (CONFORMANCE §6.103). It is not part of `available` and not part of
+ * settles once the payer's origin cells hold its step final; the payer is not
+ * needed (DSM Amendment A39). It is not part of `available` and not part of
  * the offline allocation, and nothing spends it until it settles.
- * wallet.unloadReceived (owner, 2026-11-07): one action moves every payment received offline whose
- * payer has been back online out of the offline account's received amount into the online balance,
+ * wallet.unloadReceived (owner, 2026-11-07): one action moves every payment received offline that
+ * the payer's origin cells hold final out of the offline account's received amount into the online balance,
  * each as its own checked step (its settlement); the rest stay in the offline balance, waiting.
  *
  * @generated from message dsm.UnloadReceivedResponse
@@ -29926,7 +30626,11 @@ export class KeptCommittedV1 extends Message<KeptCommittedV1> {
 
 /**
  * One value for one key, as a batch put carries it. The member keeps it
- * after anything already at the key, exactly as a single put would.
+ * after anything already at the key, exactly as a single put would. A cell
+ * one party pays for is theirs (owner ruling, 2026-11-19): its put carries
+ * the owner's proof, which every member checks by derivation before it keeps
+ * the value (an OwnedCellWriteV1, or a DirectoryCellWriteV1 for a device's
+ * own directory cell). A cell several parties write by protocol carries none.
  *
  * @generated from message dsm.CellPutV1
  */
@@ -29946,6 +30650,11 @@ export class CellPutV1 extends Message<CellPutV1> {
    */
   value = new Uint8Array(0);
 
+  /**
+   * @generated from field: bytes owner_proof = 4;
+   */
+  ownerProof = new Uint8Array(0);
+
   constructor(data?: PartialMessage<CellPutV1>) {
     super();
     proto3.util.initPartial(data, this);
@@ -29957,6 +30666,7 @@ export class CellPutV1 extends Message<CellPutV1> {
     { no: 1, name: "namespace", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 2, name: "key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 3, name: "value", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 4, name: "owner_proof", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): CellPutV1 {
@@ -29973,6 +30683,249 @@ export class CellPutV1 extends Message<CellPutV1> {
 
   static equals(a: CellPutV1 | PlainMessage<CellPutV1> | undefined, b: CellPutV1 | PlainMessage<CellPutV1> | undefined): boolean {
     return proto3.util.equals(CellPutV1, a, b);
+  }
+}
+
+/**
+ * The owner's proof for a write to a cell it owns: the cell's route, the
+ * owner's cell lock (the key its directory entry publishes), and the lock's
+ * signature over the namespace, the address and the value's digest. The cell's
+ * address is the route bound to the lock, so a key nobody else holds names
+ * the cell.
+ *
+ * @generated from message dsm.OwnedCellWriteV1
+ */
+export class OwnedCellWriteV1 extends Message<OwnedCellWriteV1> {
+  /**
+   * @generated from field: bytes route = 1;
+   */
+  route = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes lock_public_key = 2;
+   */
+  lockPublicKey = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes write_signature = 3;
+   */
+  writeSignature = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<OwnedCellWriteV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.OwnedCellWriteV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "route", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "lock_public_key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "write_signature", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): OwnedCellWriteV1 {
+    return new OwnedCellWriteV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): OwnedCellWriteV1 {
+    return new OwnedCellWriteV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): OwnedCellWriteV1 {
+    return new OwnedCellWriteV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: OwnedCellWriteV1 | PlainMessage<OwnedCellWriteV1> | undefined, b: OwnedCellWriteV1 | PlainMessage<OwnedCellWriteV1> | undefined): boolean {
+    return proto3.util.equals(OwnedCellWriteV1, a, b);
+  }
+}
+
+/**
+ * A device's proof for a write to its own directory cell: the genesis, the AK
+ * and AttA its device id is the hash of, and the AK's signature over the
+ * address and the value's digest.
+ *
+ * @generated from message dsm.DirectoryCellWriteV1
+ */
+export class DirectoryCellWriteV1 extends Message<DirectoryCellWriteV1> {
+  /**
+   * @generated from field: bytes genesis = 1;
+   */
+  genesis = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes ak_public_key = 2;
+   */
+  akPublicKey = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes att_a = 3;
+   */
+  attA = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes write_signature = 4;
+   */
+  writeSignature = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<DirectoryCellWriteV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.DirectoryCellWriteV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "genesis", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "ak_public_key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "att_a", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 4, name: "write_signature", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): DirectoryCellWriteV1 {
+    return new DirectoryCellWriteV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): DirectoryCellWriteV1 {
+    return new DirectoryCellWriteV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): DirectoryCellWriteV1 {
+    return new DirectoryCellWriteV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: DirectoryCellWriteV1 | PlainMessage<DirectoryCellWriteV1> | undefined, b: DirectoryCellWriteV1 | PlainMessage<DirectoryCellWriteV1> | undefined): boolean {
+    return proto3.util.equals(DirectoryCellWriteV1, a, b);
+  }
+}
+
+/**
+ * The start of a write of a wallet's backup to its one slot (DSM Amendment
+ * A40; owner, 2026-11-23: "There only should be one backup per phone, per
+ * device"). The slot's address is the route bound to the device's cell lock;
+ * the lock signs the slot, the generation and the digest of every part, so a
+ * member takes a part only when its digest is the one the lock signed. A
+ * member holds one whole backup per slot and at most one being written: a
+ * start with a higher generation replaces the one being written, and the one
+ * being written replaces the whole one once every part is held.
+ *
+ * @generated from message dsm.BackupSlotStartV1
+ */
+export class BackupSlotStartV1 extends Message<BackupSlotStartV1> {
+  /**
+   * @generated from field: bytes route = 1;
+   */
+  route = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes lock_public_key = 2;
+   */
+  lockPublicKey = new Uint8Array(0);
+
+  /**
+   * u64, big-endian
+   *
+   * @generated from field: bytes generation = 3;
+   */
+  generation = new Uint8Array(0);
+
+  /**
+   * 32 bytes per part, in order
+   *
+   * @generated from field: bytes part_digests = 4;
+   */
+  partDigests = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes write_signature = 5;
+   */
+  writeSignature = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<BackupSlotStartV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.BackupSlotStartV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "route", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "lock_public_key", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "generation", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 4, name: "part_digests", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 5, name: "write_signature", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BackupSlotStartV1 {
+    return new BackupSlotStartV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BackupSlotStartV1 {
+    return new BackupSlotStartV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BackupSlotStartV1 {
+    return new BackupSlotStartV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BackupSlotStartV1 | PlainMessage<BackupSlotStartV1> | undefined, b: BackupSlotStartV1 | PlainMessage<BackupSlotStartV1> | undefined): boolean {
+    return proto3.util.equals(BackupSlotStartV1, a, b);
+  }
+}
+
+/**
+ * What a member holds at a backup slot: the whole backup's generation and its
+ * parts' digests (generation 0 and no digests when it holds none), and the
+ * highest generation any start it took named.
+ *
+ * @generated from message dsm.BackupSlotV1
+ */
+export class BackupSlotV1 extends Message<BackupSlotV1> {
+  /**
+   * @generated from field: uint64 generation = 1;
+   */
+  generation = protoInt64.zero;
+
+  /**
+   * 32 bytes per part, in order
+   *
+   * @generated from field: bytes part_digests = 2;
+   */
+  partDigests = new Uint8Array(0);
+
+  /**
+   * @generated from field: uint64 highest_generation = 3;
+   */
+  highestGeneration = protoInt64.zero;
+
+  constructor(data?: PartialMessage<BackupSlotV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.BackupSlotV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "generation", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 2, name: "part_digests", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "highest_generation", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): BackupSlotV1 {
+    return new BackupSlotV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): BackupSlotV1 {
+    return new BackupSlotV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): BackupSlotV1 {
+    return new BackupSlotV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: BackupSlotV1 | PlainMessage<BackupSlotV1> | undefined, b: BackupSlotV1 | PlainMessage<BackupSlotV1> | undefined): boolean {
+    return proto3.util.equals(BackupSlotV1, a, b);
   }
 }
 
@@ -30228,7 +31181,7 @@ export class ConnectScopeV1 extends Message<ConnectScopeV1> {
   policyCommits: Uint8Array[] = [];
 
   /**
-   * PAY, SWAP, ESCROW and DUEL: the tokens it may spend (ESCROW, DUEL: lock) and how much.
+   * PAY, SWAP, ESCROW, DUEL and CONTRIBUTE: the tokens it may spend (ESCROW, DUEL, CONTRIBUTE: lock) and how much.
    *
    * @generated from field: repeated dsm.ConnectCapV1 caps = 3;
    */
@@ -30614,63 +31567,6 @@ export class ConnectPayV1 extends Message<ConnectPayV1> {
 }
 
 /**
- * A vault this account owns, at the generation of a baseline it published
- * (SoFi Amendment S24), with the session wallet's witness under that
- * baseline's root: the vault's state leaf and the wallet's relationship proof.
- * It carries no authority; the wallet authenticates the baseline it reads
- * under vault_baseline_locator(v, g) and checks the witness against its root.
- *
- * @generated from message dsm.ConnectVaultWitnessV1
- */
-export class ConnectVaultWitnessV1 extends Message<ConnectVaultWitnessV1> {
-  /**
-   * @generated from field: bytes vault_id = 1;
-   */
-  vaultId = new Uint8Array(0);
-
-  /**
-   * @generated from field: uint64 generation = 2;
-   */
-  generation = protoInt64.zero;
-
-  /**
-   * class 0x0072
-   *
-   * @generated from field: bytes witness_ccb = 3;
-   */
-  witnessCcb = new Uint8Array(0);
-
-  constructor(data?: PartialMessage<ConnectVaultWitnessV1>) {
-    super();
-    proto3.util.initPartial(data, this);
-  }
-
-  static readonly runtime: typeof proto3 = proto3;
-  static readonly typeName = "dsm.ConnectVaultWitnessV1";
-  static readonly fields: FieldList = proto3.util.newFieldList(() => [
-    { no: 1, name: "vault_id", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
-    { no: 2, name: "generation", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
-    { no: 3, name: "witness_ccb", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
-  ]);
-
-  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectVaultWitnessV1 {
-    return new ConnectVaultWitnessV1().fromBinary(bytes, options);
-  }
-
-  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectVaultWitnessV1 {
-    return new ConnectVaultWitnessV1().fromJson(jsonValue, options);
-  }
-
-  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectVaultWitnessV1 {
-    return new ConnectVaultWitnessV1().fromJsonString(jsonString, options);
-  }
-
-  static equals(a: ConnectVaultWitnessV1 | PlainMessage<ConnectVaultWitnessV1> | undefined, b: ConnectVaultWitnessV1 | PlainMessage<ConnectVaultWitnessV1> | undefined): boolean {
-    return proto3.util.equals(ConnectVaultWitnessV1, a, b);
-  }
-}
-
-/**
  * @generated from message dsm.ConnectQuoteV1
  */
 export class ConnectQuoteV1 extends Message<ConnectQuoteV1> {
@@ -30691,11 +31587,6 @@ export class ConnectQuoteV1 extends Message<ConnectQuoteV1> {
    */
   amountIn = protoInt64.zero;
 
-  /**
-   * @generated from field: repeated dsm.ConnectVaultWitnessV1 vault_witnesses = 4;
-   */
-  vaultWitnesses: ConnectVaultWitnessV1[] = [];
-
   constructor(data?: PartialMessage<ConnectQuoteV1>) {
     super();
     proto3.util.initPartial(data, this);
@@ -30707,7 +31598,6 @@ export class ConnectQuoteV1 extends Message<ConnectQuoteV1> {
     { no: 1, name: "token_in", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 2, name: "token_out", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 3, name: "amount_in", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
-    { no: 4, name: "vault_witnesses", kind: "message", T: ConnectVaultWitnessV1, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectQuoteV1 {
@@ -30755,11 +31645,6 @@ export class ConnectSwapV1 extends Message<ConnectSwapV1> {
    */
   minAmountOut = protoInt64.zero;
 
-  /**
-   * @generated from field: repeated dsm.ConnectVaultWitnessV1 vault_witnesses = 5;
-   */
-  vaultWitnesses: ConnectVaultWitnessV1[] = [];
-
   constructor(data?: PartialMessage<ConnectSwapV1>) {
     super();
     proto3.util.initPartial(data, this);
@@ -30772,7 +31657,6 @@ export class ConnectSwapV1 extends Message<ConnectSwapV1> {
     { no: 2, name: "token_out", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 3, name: "amount_in", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
     { no: 4, name: "min_amount_out", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
-    { no: 5, name: "vault_witnesses", kind: "message", T: ConnectVaultWitnessV1, repeated: true },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectSwapV1 {
@@ -31161,6 +32045,210 @@ export class ConnectEscrowReleaseV1 extends Message<ConnectEscrowReleaseV1> {
 
   static equals(a: ConnectEscrowReleaseV1 | PlainMessage<ConnectEscrowReleaseV1> | undefined, b: ConnectEscrowReleaseV1 | PlainMessage<ConnectEscrowReleaseV1> | undefined): boolean {
     return proto3.util.equals(ConnectEscrowReleaseV1, a, b);
+  }
+}
+
+/**
+ * @generated from message dsm.ConnectContributeV1
+ */
+export class ConnectContributeV1 extends Message<ConnectContributeV1> {
+  /**
+   * X, what the amount is committed to: 1..256
+   *
+   * @generated from field: bytes external = 1;
+   */
+  external = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes policy_commit = 2;
+   */
+  policyCommit = new Uint8Array(0);
+
+  /**
+   * base units, > 0
+   *
+   * @generated from field: uint64 amount = 3;
+   */
+  amount = protoInt64.zero;
+
+  /**
+   * @generated from field: string memo = 4;
+   */
+  memo = "";
+
+  constructor(data?: PartialMessage<ConnectContributeV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.ConnectContributeV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "external", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "policy_commit", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 3, name: "amount", kind: "scalar", T: 4 /* ScalarType.UINT64 */ },
+    { no: 4, name: "memo", kind: "scalar", T: 9 /* ScalarType.STRING */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectContributeV1 {
+    return new ConnectContributeV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectContributeV1 {
+    return new ConnectContributeV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectContributeV1 {
+    return new ConnectContributeV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectContributeV1 | PlainMessage<ConnectContributeV1> | undefined, b: ConnectContributeV1 | PlainMessage<ConnectContributeV1> | undefined): boolean {
+    return proto3.util.equals(ConnectContributeV1, a, b);
+  }
+}
+
+/**
+ * Take contributions back: each named vault released to this wallet. Where
+ * the application has not returned it, the wallet decides its own withdraw.
+ *
+ * @generated from message dsm.ConnectContributionReleaseV1
+ */
+export class ConnectContributionReleaseV1 extends Message<ConnectContributionReleaseV1> {
+  /**
+   * 1..8
+   *
+   * @generated from field: repeated bytes vault_ids = 1;
+   */
+  vaultIds: Uint8Array[] = [];
+
+  constructor(data?: PartialMessage<ConnectContributionReleaseV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.ConnectContributionReleaseV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "vault_ids", kind: "scalar", T: 12 /* ScalarType.BYTES */, repeated: true },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectContributionReleaseV1 {
+    return new ConnectContributionReleaseV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectContributionReleaseV1 {
+    return new ConnectContributionReleaseV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectContributionReleaseV1 {
+    return new ConnectContributionReleaseV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectContributionReleaseV1 | PlainMessage<ConnectContributionReleaseV1> | undefined, b: ConnectContributionReleaseV1 | PlainMessage<ConnectContributionReleaseV1> | undefined): boolean {
+    return proto3.util.equals(ConnectContributionReleaseV1, a, b);
+  }
+}
+
+/**
+ * @generated from message dsm.ConnectAppCellWriteV1
+ */
+export class ConnectAppCellWriteV1 extends Message<ConnectAppCellWriteV1> {
+  /**
+   * the application's name for the cell: 1..64
+   *
+   * @generated from field: bytes name = 1;
+   */
+  name = new Uint8Array(0);
+
+  /**
+   * the cell's writers' signing keys: 1..64, the wallet's among them
+   *
+   * @generated from field: repeated bytes writer_keys = 2;
+   */
+  writerKeys: Uint8Array[] = [];
+
+  /**
+   * 1..16384
+   *
+   * @generated from field: bytes payload = 3;
+   */
+  payload = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<ConnectAppCellWriteV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.ConnectAppCellWriteV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "name", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "writer_keys", kind: "scalar", T: 12 /* ScalarType.BYTES */, repeated: true },
+    { no: 3, name: "payload", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectAppCellWriteV1 {
+    return new ConnectAppCellWriteV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectAppCellWriteV1 {
+    return new ConnectAppCellWriteV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectAppCellWriteV1 {
+    return new ConnectAppCellWriteV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectAppCellWriteV1 | PlainMessage<ConnectAppCellWriteV1> | undefined, b: ConnectAppCellWriteV1 | PlainMessage<ConnectAppCellWriteV1> | undefined): boolean {
+    return proto3.util.equals(ConnectAppCellWriteV1, a, b);
+  }
+}
+
+/**
+ * What the wallet wrote and what it then read at the cell: a notification,
+ * never evidence.
+ *
+ * @generated from message dsm.ConnectAppCellWriteResultV1
+ */
+export class ConnectAppCellWriteResultV1 extends Message<ConnectAppCellWriteResultV1> {
+  /**
+   * @generated from field: bytes cell = 1;
+   */
+  cell = new Uint8Array(0);
+
+  /**
+   * the wallet's signed AppCellWrite
+   *
+   * @generated from field: bytes write = 2;
+   */
+  write = new Uint8Array(0);
+
+  constructor(data?: PartialMessage<ConnectAppCellWriteResultV1>) {
+    super();
+    proto3.util.initPartial(data, this);
+  }
+
+  static readonly runtime: typeof proto3 = proto3;
+  static readonly typeName = "dsm.ConnectAppCellWriteResultV1";
+  static readonly fields: FieldList = proto3.util.newFieldList(() => [
+    { no: 1, name: "cell", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 2, name: "write", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+  ]);
+
+  static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectAppCellWriteResultV1 {
+    return new ConnectAppCellWriteResultV1().fromBinary(bytes, options);
+  }
+
+  static fromJson(jsonValue: JsonValue, options?: Partial<JsonReadOptions>): ConnectAppCellWriteResultV1 {
+    return new ConnectAppCellWriteResultV1().fromJson(jsonValue, options);
+  }
+
+  static fromJsonString(jsonString: string, options?: Partial<JsonReadOptions>): ConnectAppCellWriteResultV1 {
+    return new ConnectAppCellWriteResultV1().fromJsonString(jsonString, options);
+  }
+
+  static equals(a: ConnectAppCellWriteResultV1 | PlainMessage<ConnectAppCellWriteResultV1> | undefined, b: ConnectAppCellWriteResultV1 | PlainMessage<ConnectAppCellWriteResultV1> | undefined): boolean {
+    return proto3.util.equals(ConnectAppCellWriteResultV1, a, b);
   }
 }
 
@@ -32069,6 +33157,24 @@ export class AppRequestBodyV1 extends Message<AppRequestBodyV1> {
      */
     value: ConnectSignV1;
     case: "sign";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectContributeV1 contribute = 26;
+     */
+    value: ConnectContributeV1;
+    case: "contribute";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectContributionReleaseV1 contribution_release = 27;
+     */
+    value: ConnectContributionReleaseV1;
+    case: "contributionRelease";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectAppCellWriteV1 app_cell_write = 28;
+     */
+    value: ConnectAppCellWriteV1;
+    case: "appCellWrite";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   constructor(data?: PartialMessage<AppRequestBodyV1>) {
@@ -32097,6 +33203,9 @@ export class AppRequestBodyV1 extends Message<AppRequestBodyV1> {
     { no: 23, name: "duel_collect", kind: "message", T: ConnectDuelCollectV1, oneof: "kind" },
     { no: 24, name: "contacts", kind: "message", T: ConnectContactsV1, oneof: "kind" },
     { no: 25, name: "sign", kind: "message", T: ConnectSignV1, oneof: "kind" },
+    { no: 26, name: "contribute", kind: "message", T: ConnectContributeV1, oneof: "kind" },
+    { no: 27, name: "contribution_release", kind: "message", T: ConnectContributionReleaseV1, oneof: "kind" },
+    { no: 28, name: "app_cell_write", kind: "message", T: ConnectAppCellWriteV1, oneof: "kind" },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AppRequestBodyV1 {
@@ -32995,6 +34104,26 @@ export class AppResponseBodyV1 extends Message<AppResponseBodyV1> {
      */
     value: ConnectSignResultV1;
     case: "sign";
+  } | {
+    /**
+     * the contribution's vault and its verdict cell
+     *
+     * @generated from field: dsm.ConnectEscrowLockResultV1 contribute = 22;
+     */
+    value: ConnectEscrowLockResultV1;
+    case: "contribute";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectEscrowReleaseResultV1 contribution_release = 23;
+     */
+    value: ConnectEscrowReleaseResultV1;
+    case: "contributionRelease";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectAppCellWriteResultV1 app_cell_write = 24;
+     */
+    value: ConnectAppCellWriteResultV1;
+    case: "appCellWrite";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   constructor(data?: PartialMessage<AppResponseBodyV1>) {
@@ -33021,6 +34150,9 @@ export class AppResponseBodyV1 extends Message<AppResponseBodyV1> {
     { no: 19, name: "duel_sign", kind: "message", T: ConnectDuelSignResultV1, oneof: "result" },
     { no: 20, name: "contacts", kind: "message", T: ConnectContactsResultV1, oneof: "result" },
     { no: 21, name: "sign", kind: "message", T: ConnectSignResultV1, oneof: "result" },
+    { no: 22, name: "contribute", kind: "message", T: ConnectEscrowLockResultV1, oneof: "result" },
+    { no: 23, name: "contribution_release", kind: "message", T: ConnectEscrowReleaseResultV1, oneof: "result" },
+    { no: 24, name: "app_cell_write", kind: "message", T: ConnectAppCellWriteResultV1, oneof: "result" },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): AppResponseBodyV1 {
@@ -33988,6 +35120,24 @@ export class ConnectAppRequestIntentV1 extends Message<ConnectAppRequestIntentV1
      */
     value: ConnectSignV1;
     case: "sign";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectContributeV1 contribute = 26;
+     */
+    value: ConnectContributeV1;
+    case: "contribute";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectContributionReleaseV1 contribution_release = 27;
+     */
+    value: ConnectContributionReleaseV1;
+    case: "contributionRelease";
+  } | {
+    /**
+     * @generated from field: dsm.ConnectAppCellWriteV1 app_cell_write = 28;
+     */
+    value: ConnectAppCellWriteV1;
+    case: "appCellWrite";
   } | { case: undefined; value?: undefined } = { case: undefined };
 
   constructor(data?: PartialMessage<ConnectAppRequestIntentV1>) {
@@ -34015,6 +35165,9 @@ export class ConnectAppRequestIntentV1 extends Message<ConnectAppRequestIntentV1
     { no: 23, name: "duel_collect", kind: "message", T: ConnectDuelCollectV1, oneof: "kind" },
     { no: 24, name: "contacts", kind: "message", T: ConnectContactsV1, oneof: "kind" },
     { no: 25, name: "sign", kind: "message", T: ConnectSignV1, oneof: "kind" },
+    { no: 26, name: "contribute", kind: "message", T: ConnectContributeV1, oneof: "kind" },
+    { no: 27, name: "contribution_release", kind: "message", T: ConnectContributionReleaseV1, oneof: "kind" },
+    { no: 28, name: "app_cell_write", kind: "message", T: ConnectAppCellWriteV1, oneof: "kind" },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectAppRequestIntentV1 {
@@ -34299,6 +35452,19 @@ export class ConnectAppStatusV1 extends Message<ConnectAppStatusV1> {
    */
   answerSignature = new Uint8Array(0);
 
+  /**
+   * An application cell write: the cell this account derived, and, once its
+   * occupant is final, the step the next cell's name commits.
+   *
+   * @generated from field: bytes app_cell = 20;
+   */
+  appCell = new Uint8Array(0);
+
+  /**
+   * @generated from field: bytes app_cell_step = 21;
+   */
+  appCellStep = new Uint8Array(0);
+
   constructor(data?: PartialMessage<ConnectAppStatusV1>) {
     super();
     proto3.util.initPartial(data, this);
@@ -34326,6 +35492,8 @@ export class ConnectAppStatusV1 extends Message<ConnectAppStatusV1> {
     { no: 17, name: "answer_body", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
     { no: 18, name: "signed_statement", kind: "scalar", T: 9 /* ScalarType.STRING */ },
     { no: 19, name: "answer_signature", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 20, name: "app_cell", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
+    { no: 21, name: "app_cell_step", kind: "scalar", T: 12 /* ScalarType.BYTES */ },
   ]);
 
   static fromBinary(bytes: Uint8Array, options?: Partial<BinaryReadOptions>): ConnectAppStatusV1 {
