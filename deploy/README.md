@@ -17,6 +17,8 @@ The game is played at **https://wildstate.148.113.137.67.sslip.io/**: one persis
 
 Checked from outside on 2026-12-03: `/version` answers `{"protocol":2}`, `/healthz` answers 200, and the wallet relay on 8443 answers.
 
+The repository now targets the DSM release v0.1.1-beta.5 (`38500b80a`): its protobuf bindings are generated from that release. The server above was not redeployed with it: the running game and account are the ones deployed before.
+
 The sections below describe the layout the host follows (paths under `/opt/wildstate`) and the earlier GCP deployment.
 
 ## Layout on the server
@@ -32,12 +34,12 @@ The sections below describe the layout the host follows (paths under `/opt/wilds
     dsm-game.json        # game profiles, WILD policy and vault references; Web2 data
     rooms.sqlite         # no longer written: RPGJS room state stays in memory (scripts/server.mjs, since 2026-10-08)
   network/
-    dsm_env_config.toml   # the pinned beta storage set: DSM main's dsm_client/frontend/public/dsm_env_config.toml, each member's CA inside it
+    dsm_env_config.toml   # the pinned beta storage set: dsm_client/frontend/public/dsm_env_config.toml of DSM v0.1.1-beta.5, each member's CA inside it
   https-data/            # root-owned, mode 700: HTTPS certificates
   https-config/          # root-owned, mode 700
 ```
 
-The account image is built from DSM main (`e3f9b3fcd` or later; the current DSM release, v0.1.1-beta.5, includes it), whose `crates/dsm-app-host` takes `--ingress-secret-dir`: the game reaches its account only with that secret. Build it from a `git archive` of the committed revision, apart from any working checkout. Source code in DSM is not changed for this deployment.
+The account image is built from the DSM release v0.1.1-beta.5 (commit `38500b80a638b98e83ca273f5657c0d2b588ce60`), whose `crates/dsm-app-host` takes `--ingress-secret-dir`: the game reaches its account only with that secret. Build it from a `git archive` of the committed revision, apart from any working checkout. Source code in DSM is not changed for this deployment.
 
 `deploy/account/Dockerfile` builds the real Rust SDK host from that checkout, using its lockfile and toolchain. `deploy/game/Dockerfile` builds the game and bundles the server (`npm run build:server`: `scripts/server.mjs` with the server module and the few packages it uses) into one file; the runtime image is Node 24 Alpine with that file and `src/tiled` only, no `node_modules` or client code. Both run as uid/gid 10001. The combined `deploy/compose.yml` uses one replica each, persistent bind mounts, restart policies and bounded logs. Multiple independent game replicas are unsupported.
 
@@ -77,8 +79,8 @@ Superseded: production was redeployed on the OVH host on 2026-11-25, with a fres
 A redeploy (not done; the owner decides it) takes, in order:
 
 1. A host with ports 80, 443 and 8443 open: the old one, or a new one.
-2. The account image from DSM main, `e3f9b3fcd` or later (`deploy/account/Dockerfile`), and the game image from this repository (`deploy/game/Dockerfile`).
-3. `network/dsm_env_config.toml` replaced by DSM main's `dsm_client/frontend/public/dsm_env_config.toml`.
+2. The account image from the DSM release v0.1.1-beta.5, `38500b80a` (`deploy/account/Dockerfile`), and the game image from this repository (`deploy/game/Dockerfile`).
+3. `network/dsm_env_config.toml` replaced by `dsm_client/frontend/public/dsm_env_config.toml` of DSM v0.1.1-beta.5.
 4. `account/` moved aside (it holds the old recovery mnemonic: keep it private) and a fresh, empty `account/`; a new `ingress/` (uid/gid 10001, mode 700); `game/dsm-game.json` moved aside, since it is the record of the old account and the game refuses a record of another account.
 5. `.env` with `WILDSTATE_BACKEND_DOMAIN`, `WILDSTATE_RELAY_ENDPOINT`, `WILDSTATE_RELAY_NAME` and `RPGJS_MAP_UPDATE_TOKEN`, then `docker compose -p wildstate -f compose.yml up -d`.
 6. One page opened against it, to set the economy up (faucet claims, WILD issued, five vaults funded); the overlay shows each step.
@@ -90,4 +92,4 @@ Every player connects afresh: the new account is a new app to their wallets.
 
 From `/opt/wildstate`, use `docker compose -p wildstate -f compose.yml ps` for status, `logs --tail 50 game` for backend failures, and `restart game` to restart the RPG process. Preserve both account and game directories during updates; do not run a second copy of the account or replace its store with an older snapshot. Keep recovery material private and outside GitHub.
 
-Build the account image with a `git archive` of the committed DSM revision as its Docker context, which keeps private and untracked files out of the image; build the game image from this repository.
+Build the account image with a `git archive` of DSM v0.1.1-beta.5 (`git archive v0.1.1-beta.5`) as its Docker context, which keeps private and untracked files out of the image; build the game image from this repository.
