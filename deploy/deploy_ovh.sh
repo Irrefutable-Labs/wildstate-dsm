@@ -8,7 +8,7 @@
 #   WILDSTATE_HOST  the games host (default 148.113.137.67)
 #   SSH_KEY         (default ~/.ssh/dsm-deploy; SSH is allowed from the operator's address only)
 #
-# The account (dsm-app-host from DSM main) is rebuilt apart from this: on the host, build DSM's image and retag it
+# The account (dsm-app-host from DSM v0.1.1-beta.5, 38500b80a) is rebuilt apart from this: on the host, build DSM's image and retag it
 # wildstate-account:production, then `docker compose -p wildstate -f compose.yml -f compose.games.yml up -d --no-deps account`.
 set -euo pipefail
 cd "$(dirname "$0")/.."
